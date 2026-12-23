@@ -1,6 +1,15 @@
-# StringLog Tennis v5
+# StringLog Tennis v6
 
 ## Novità
+- Nuova pagina **Statistiche**: ore giocate, incordature e durata media su tutte le racchette, con la durata media di ogni corda e di ogni tensione (barre ordinate dalla più lunga)
+- I test si possono collegare a un'incordatura e mostrano le ore giocate con quella corda
+- **Promemoria reincordatura** dalle impostazioni (⚙︎): avviso dopo un numero di ore di gioco e/o di giorni, con indicatori sull'incordatura attiva e sulla scheda della racchetta
+- Tasto indietro di Android: chiude le finestre aperte e dalle pagine Test e Statistiche torna alle racchette invece di chiudere l'app
+- **Tema scuro**: segue il telefono, oppure si sceglie Chiaro o Scuro nelle impostazioni
+- Fino a **6 racchette**: dal pulsante "Gestisci" si aggiungono, rinominano ed eliminano
+- Il backup include anche le impostazioni
+
+## Versione 5
 - Le date di oggi sono quelle locali: prima, dopo la mezzanotte veniva proposta la data del giorno precedente
 - Sessioni di gioco ordinate per data, anche se inserite in un secondo momento
 - La data di rottura non può essere precedente a quella di incordatura, e le ore non possono essere registrate prima dell'incordatura

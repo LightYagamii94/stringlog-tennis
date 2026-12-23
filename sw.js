@@ -1,4 +1,4 @@
-const CACHE = "stringlog-v6";
+const CACHE = "stringlog-v7";
 const NETWORK_TIMEOUT = 2000;
 const ASSETS = [
   "./",
