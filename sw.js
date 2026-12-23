@@ -1,17 +1,22 @@
-const CACHE = "stringlog-v7";
+// Deve corrispondere al ?v= di styles.css e app.js in index.html
+const VERSION = 8;
+const CACHE = `stringlog-v${VERSION}`;
 const NETWORK_TIMEOUT = 2000;
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css",
-  "./app.js",
+  `./styles.css?v=${VERSION}`,
+  `./app.js?v=${VERSION}`,
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
 ];
 
 self.addEventListener("install", event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)));
+  // cache: "reload" scarica i file dal server, senza riusare copie vecchie della cache del browser
+  event.waitUntil(caches.open(CACHE).then(cache =>
+    cache.addAll(ASSETS.map(url => new Request(url, { cache: "reload" })))
+  ));
   self.skipWaiting();
 });
 

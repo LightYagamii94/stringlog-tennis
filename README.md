@@ -36,5 +36,8 @@
 - Eliminazione di sessioni inserite per errore
 - Compatibilità con i dati delle versioni precedenti
 
+## Pubblicare una nuova versione
+A ogni modifica di `app.js` o `styles.css` aumenta il numero `?v=` in `index.html` e `VERSION` in `sw.js` (devono essere uguali). Così il telefono non può caricare la pagina nuova con lo script vecchio.
+
 ## Dati
 I dati continuano a essere salvati nel browser con la stessa chiave della v2, così l'aggiornamento non azzera lo storico. I test sono salvati nello stesso archivio e i backup delle versioni precedenti restano ripristinabili.
