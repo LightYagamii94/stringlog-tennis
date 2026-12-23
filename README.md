@@ -1,6 +1,16 @@
-# StringLog Tennis v4
+# StringLog Tennis v5
 
 ## Novità
+- Le date di oggi sono quelle locali: prima, dopo la mezzanotte veniva proposta la data del giorno precedente
+- Sessioni di gioco ordinate per data, anche se inserite in un secondo momento
+- La data di rottura non può essere precedente a quella di incordatura, e le ore non possono essere registrate prima dell'incordatura
+- L'incordatura attiva mostra da quanti giorni è montata
+- Backup e ripristino riuniti in un'unica sezione, con la data dell'ultimo backup e un avviso se ne è passato più di un mese
+- Se il salvataggio sul dispositivo non riesce (memoria piena o navigazione privata) viene mostrato un avviso
+- Ripristino più robusto con backup danneggiati o modificati a mano
+- Con rete lenta l'app si apre dalla copia salvata dopo pochi secondi, e la cache non salva più pagine d'errore
+
+## Versione 4
 - Nuova sezione **Test**, raggiungibile dalla barra in basso, con due schede: **Corde** e **Tensioni**
 - Ogni test registra la corda o la tensione provata, con calibro, racchetta e voto da 1 a 5 facoltativi
 - Diario di note datate per ogni test: si possono aggiungere, modificare ed eliminare

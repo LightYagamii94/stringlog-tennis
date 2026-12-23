@@ -8,7 +8,11 @@ let selectedTestType = state.selectedTestType === "tension" ? "tension" : "strin
 let deferredPrompt = null;
 
 const $ = (id) => document.getElementById(id);
-const today = () => new Date().toISOString().slice(0,10);
+// Data locale: toISOString() darebbe la data UTC, sbagliata dopo la mezzanotte italiana
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+};
 const newId = () => crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
 
 const TEST_TYPES = {
@@ -45,6 +49,9 @@ function normalizeState(data){
   if(!Array.isArray(out.rackets) || out.rackets.length < 2){
     out.rackets = defaultState().rackets;
   }
+  if(!out.rackets.some(r => r.id === out.selectedRacketId)){
+    out.selectedRacketId = out.rackets[0].id;
+  }
   if(!Array.isArray(out.stringings)) out.stringings = [];
   out.stringings.forEach(s => {
     if(!s.racketId) s.racketId = "r1";
@@ -58,7 +65,8 @@ function normalizeState(data){
   out.tests.forEach(t => {
     if(t.type !== "tension") t.type = "string";
     if(!Array.isArray(t.entries)) t.entries = [];
-    t.rating = Number(t.rating) || 0;
+    t.entries = t.entries.filter(e => e && e.text);
+    t.rating = Math.min(5, Math.max(0, Math.round(Number(t.rating) || 0)));
   });
   return out;
 }
@@ -93,7 +101,11 @@ function saveData(){
   state.selectedRacketId = selectedRacketId;
   state.selectedView = selectedView;
   state.selectedTestType = selectedTestType;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }catch(e){
+    alert("Non è stato possibile salvare i dati sul dispositivo (memoria piena o navigazione privata). Fai subito un backup.");
+  }
   render();
 }
 
@@ -162,6 +174,7 @@ function escapeHtml(value){
 
 function render(){
   renderView();
+  renderBackupStatus();
   renderRackets();
   renderActive();
   renderHistory();
@@ -177,6 +190,16 @@ function renderView(){
   });
 }
 
+function renderBackupStatus(){
+  const hasData = state.stringings.length > 0 || state.tests.length > 0;
+  const days = daysSince(state.lastBackupAt);
+  const stale = hasData && (days == null || days > 30);
+  $("backupStatus").textContent = days == null
+    ? "Mai fatto"
+    : `Ultimo: ${days === 0 ? "oggi" : days === 1 ? "ieri" : `${days} giorni fa`}`;
+  $("backupStatus").classList.toggle("warn", stale);
+}
+
 function renderRackets(){
   const racket = currentRacket();
   $("selectedRacketTitle").textContent = racket.name;
@@ -189,7 +212,7 @@ function renderRackets(){
       : "Nessuna corda attiva";
 
     return `
-      <button class="racket-tab ${r.id === selectedRacketId ? "active" : ""}" data-racket-id="${r.id}" type="button">
+      <button class="racket-tab ${r.id === selectedRacketId ? "active" : ""}" data-racket-id="${escapeHtml(r.id)}" type="button">
         <span class="racket-number">RACCHETTA ${index + 1}</span>
         <span class="racket-name">${escapeHtml(r.name)}</span>
         <span class="racket-status">${status}</span>
@@ -204,6 +227,18 @@ function renderRackets(){
   });
 }
 
+function sessionsNewestFirst(stringing){
+  return (stringing.sessions || []).map((session, index) => ({...session, _index:index}))
+    .sort((a,b) => (b.date || "").localeCompare(a.date || "") || b._index - a._index);
+}
+
+function daysSince(iso){
+  if(!iso) return null;
+  const [y, m, d] = iso.split("-").map(Number);
+  const [ty, tm, td] = today().split("-").map(Number);
+  return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(y, m - 1, d)) / 86400000);
+}
+
 function sessionHtml(stringing, session, index, showDelete = true){
   return `
     <div class="session">
@@ -214,9 +249,9 @@ function sessionHtml(stringing, session, index, showDelete = true){
       <div></div>
       <div class="session-actions">
         <button class="mini-btn edit-session" type="button"
-          data-stringing-id="${stringing.id}" data-session-index="${index}">Modifica</button>
+          data-stringing-id="${escapeHtml(stringing.id)}" data-session-index="${index}">Modifica</button>
         ${showDelete ? `<button class="mini-btn delete delete-session" type="button"
-          data-stringing-id="${stringing.id}" data-session-index="${index}">Elimina</button>` : ""}
+          data-stringing-id="${escapeHtml(stringing.id)}" data-session-index="${index}">Elimina</button>` : ""}
       </div>
     </div>`;
 }
@@ -244,10 +279,10 @@ function renderActive(){
   }
 
   const hours = totalHours(current);
-  const sessions = (current.sessions || []).map((s, index) => ({...s, _index:index}))
-    .reverse()
+  const sessions = sessionsNewestFirst(current)
     .map(s => sessionHtml(current, s, s._index))
     .join("");
+  const days = daysSince(current.date);
 
   holder.innerHTML = `
     <article class="active-card">
@@ -257,13 +292,13 @@ function renderActive(){
           <p>${escapeHtml(currentRacket().name)}</p>
         </div>
         <div class="hours-ring">
-          <strong>${hours < 100 ? hours.toFixed(hours % 1 ? 1 : 0) : Math.round(hours)}</strong>
+          <strong>${new Intl.NumberFormat("it-IT",{maximumFractionDigits: hours < 100 ? 1 : 0}).format(hours)}</strong>
           <span>ORE</span>
         </div>
       </div>
 
       <div class="meta">
-        <div><span>Incordata</span><strong>${formatDate(current.date)}</strong></div>
+        <div><span>Incordata</span><strong>${formatDate(current.date)}</strong>${days > 0 ? `<small>${days === 1 ? "ieri" : `${days} giorni fa`}</small>` : ""}</div>
         <div><span>Tensione</span><strong>${escapeHtml(current.tension || "—")}</strong></div>
         <div><span>Calibro</span><strong>${escapeHtml(current.gauge || "—")}</strong></div>
         <div><span>Sessioni</span><strong>${(current.sessions || []).length}</strong></div>
@@ -304,7 +339,7 @@ function renderHistory(){
   }
 
   $("historyList").innerHTML = history.map(s => {
-    const sessions = (s.sessions || []).map((session,index) => sessionHtml(s, session, index)).join("");
+    const sessions = sessionsNewestFirst(s).map(session => sessionHtml(s, session, session._index)).join("");
     return `
       <article class="history-item">
         <div class="history-top">
@@ -317,11 +352,11 @@ function renderHistory(){
         <div class="history-meta">
           ${s.gauge ? `<span class="chip">${escapeHtml(s.gauge)}</span>` : ""}
           ${s.tension ? `<span class="chip">${escapeHtml(s.tension)}</span>` : ""}
-          <span class="chip">${(s.sessions || []).length} sessioni</span>
+          <span class="chip">${s.sessions.length} ${s.sessions.length === 1 ? "sessione" : "sessioni"}</span>
         </div>
         <div class="history-actions">
-          <button class="mini-btn edit-history" data-id="${s.id}" type="button">Modifica</button>
-          <button class="mini-btn delete delete-history" data-id="${s.id}" type="button">Elimina</button>
+          <button class="mini-btn edit-history" data-id="${escapeHtml(s.id)}" type="button">Modifica</button>
+          <button class="mini-btn delete delete-history" data-id="${escapeHtml(s.id)}" type="button">Elimina</button>
         </div>
         ${(s.sessions || []).length ? `
           <details class="history-sessions">
@@ -367,9 +402,9 @@ function noteHtml(test, entry, index){
       <div></div>
       <div class="session-actions">
         <button class="mini-btn edit-note" type="button"
-          data-test-id="${test.id}" data-note-index="${index}">Modifica</button>
+          data-test-id="${escapeHtml(test.id)}" data-note-index="${index}">Modifica</button>
         <button class="mini-btn delete delete-note" type="button"
-          data-test-id="${test.id}" data-note-index="${index}">Elimina</button>
+          data-test-id="${escapeHtml(test.id)}" data-note-index="${index}">Elimina</button>
       </div>
     </div>`;
 }
@@ -399,9 +434,9 @@ function testHtml(t){
         <span class="chip">${t.entries.length} ${t.entries.length === 1 ? "nota" : "note"}</span>
       </div>
       <div class="history-actions">
-        <button class="mini-btn add-note" data-id="${t.id}" type="button">+ Nota</button>
-        <button class="mini-btn edit-test" data-id="${t.id}" type="button">Modifica</button>
-        <button class="mini-btn delete delete-test" data-id="${t.id}" type="button">Elimina</button>
+        <button class="mini-btn add-note" data-id="${escapeHtml(t.id)}" type="button">+ Nota</button>
+        <button class="mini-btn edit-test" data-id="${escapeHtml(t.id)}" type="button">Modifica</button>
+        <button class="mini-btn delete delete-test" data-id="${escapeHtml(t.id)}" type="button">Elimina</button>
       </div>
       ${t.entries.length ? `<div class="test-notes">${notes}</div>` : ""}
     </article>`;
@@ -485,6 +520,7 @@ function openEditStringingDialog(id){
 function openHoursDialog(){
   $("hoursForm").reset();
   $("playDate").value = today();
+  $("playDate").min = activeStringing()?.date || "";
   $("playHours").value = 1;
   $("playMinutes").value = 0;
   $("hoursDialog").showModal();
@@ -508,6 +544,7 @@ function openEditSessionDialog(stringingId, index){
 function openBreakDialog(){
   $("breakForm").reset();
   $("breakDate").value = today();
+  $("breakDate").min = activeStringing()?.date || "";
   $("breakDialog").showModal();
 }
 
@@ -566,7 +603,7 @@ function openTestDialog(id){
   $("testId").value = t ? t.id : "";
   $("testType").value = type;
   $("testRacket").innerHTML = `<option value="">Nessuna</option>` +
-    state.rackets.map(r => `<option value="${r.id}">${escapeHtml(r.name)}</option>`).join("");
+    state.rackets.map(r => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)}</option>`).join("");
 
   if(t){
     $("testString").value = t.stringName || "";
@@ -665,6 +702,12 @@ $("editStringingForm").addEventListener("submit", (e) => {
   const s = findStringing($("editStringingId").value);
   if(!s) return;
 
+  const brokenDate = $("editBrokenDate").value || s.brokenDate;
+  if(s.brokenDate && brokenDate < $("editStringDate").value){
+    alert("La data di rottura non può essere precedente alla data di incordatura.");
+    return;
+  }
+
   s.date = $("editStringDate").value;
   s.stringName = $("editStringName").value.trim();
   s.gauge = $("editGauge").value.trim();
@@ -672,7 +715,7 @@ $("editStringingForm").addEventListener("submit", (e) => {
   s.notes = $("editNotes").value.trim();
 
   if(s.brokenDate){
-    s.brokenDate = $("editBrokenDate").value || s.brokenDate;
+    s.brokenDate = brokenDate;
   }
 
   $("editStringingDialog").close();
@@ -841,6 +884,7 @@ $("exportBtn").addEventListener("click", async () => {
   if(navigator.canShare?.({files:[file]})){
     try{
       await navigator.share({files:[file], title:"Backup StringLog"});
+      markBackupDone();
       return;
     }catch(e){
       if(e.name === "AbortError") return;
@@ -856,7 +900,13 @@ $("exportBtn").addEventListener("click", async () => {
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+  markBackupDone();
 });
+
+function markBackupDone(){
+  state.lastBackupAt = today();
+  saveData();
+}
 
 $("importBtn").addEventListener("click", () => $("importInput").click());
 

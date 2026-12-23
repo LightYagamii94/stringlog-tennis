@@ -76,6 +76,7 @@ button{cursor:pointer}
 .meta div{background:#f7faf8;border-radius:14px;padding:11px}
 .meta span{display:block;font-size:11px;color:var(--muted);margin-bottom:3px}
 .meta strong{font-size:14px}
+.meta small{display:block;font-size:11px;color:var(--green);font-weight:700;margin-top:2px}
 
 .actions{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px}
 .secondary-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
@@ -117,6 +118,11 @@ button{cursor:pointer}
 .no-history{color:var(--muted);text-align:center;padding:20px 5px}
 
 .data-tools{border-radius:18px;margin-top:24px;padding:14px}
+.data-tools-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:2px 3px 12px}
+.data-tools-head h2{font-size:17px;margin:0}
+.backup-status{font-size:12px;font-weight:800;color:var(--muted)}
+.backup-status.warn{color:#9a5b00;background:#fff4dc;border-radius:999px;padding:4px 9px}
+.data-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .data-tools p{font-size:12px;line-height:1.45;color:var(--muted);margin:10px 3px 0}
 
 dialog{border:0;padding:0;border-radius:24px;width:min(92vw,520px);box-shadow:0 24px 70px rgba(0,0,0,.24)}
