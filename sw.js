@@ -1,4 +1,5 @@
-const CACHE = "stringlog-v4";
+const CACHE = "stringlog-v7";
+const NETWORK_TIMEOUT = 2000;
 const ASSETS = [
   "./",
   "./index.html",
@@ -23,29 +24,32 @@ self.addEventListener("activate", event => {
   self.clients.claim();
 });
 
+// Salva in cache solo risposte valide: niente pagine d'errore o di login del Wi-Fi
+function fromNetwork(request, cacheKey){
+  return fetch(request).then(response => {
+    if(response.ok && !response.redirected){
+      const copy = response.clone();
+      caches.open(CACHE).then(cache => cache.put(cacheKey, copy));
+    }
+    return response;
+  });
+}
+
+// Prima la rete, così gli aggiornamenti arrivano subito. Se la rete è lenta
+// (es. poco campo al circolo) dopo qualche secondo usa la copia salvata.
+function networkFirst(request, cacheKey){
+  const network = fromNetwork(request, cacheKey);
+  const slow = new Promise(resolve => setTimeout(resolve, NETWORK_TIMEOUT))
+    .then(() => caches.match(cacheKey))
+    .then(cached => cached || network);
+  return Promise.race([network, slow])
+    .catch(() => caches.match(cacheKey));
+}
+
 self.addEventListener("fetch", event => {
   if(event.request.method !== "GET") return;
+  if(new URL(event.request.url).origin !== self.location.origin) return;
 
-  if(event.request.mode === "navigate"){
-    event.respondWith(
-      fetch(event.request)
-        .then(response => {
-          const copy = response.clone();
-          caches.open(CACHE).then(cache => cache.put("./index.html", copy));
-          return response;
-        })
-        .catch(() => caches.match("./index.html"))
-    );
-    return;
-  }
-
-  event.respondWith(
-    fetch(event.request)
-      .then(response => {
-        const copy = response.clone();
-        caches.open(CACHE).then(cache => cache.put(event.request, copy));
-        return response;
-      })
-      .catch(() => caches.match(event.request))
-  );
+  const cacheKey = event.request.mode === "navigate" ? "./index.html" : event.request;
+  event.respondWith(networkFirst(event.request, cacheKey));
 });

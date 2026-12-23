@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#0f6b4f" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="StringLog" />
@@ -18,7 +19,10 @@
       <div class="eyebrow">TENNIS STRING TRACKER</div>
       <h1>StringLog</h1>
     </div>
-    <button id="installBtn" class="ghost hidden" type="button">Installa</button>
+    <div class="topbar-actions">
+      <button id="installBtn" class="ghost hidden" type="button">Installa</button>
+      <button id="settingsBtn" class="icon-btn settings-btn" type="button" aria-label="Impostazioni">⚙︎</button>
+    </div>
   </header>
 
   <main class="container">
@@ -29,7 +33,7 @@
             <div class="small-label">SELEZIONA RACCHETTA</div>
             <h2 id="selectedRacketTitle">Racchetta 1</h2>
           </div>
-          <button id="editRacketsBtn" class="ghost compact" type="button">Rinomina</button>
+          <button id="editRacketsBtn" class="ghost compact" type="button">Gestisci</button>
         </div>
         <div id="racketSelector" class="racket-selector"></div>
       </section>
@@ -60,15 +64,21 @@
       <section>
         <div class="section-title">
           <h2>Storico della racchetta</h2>
-          <button id="exportBtn" class="ghost" type="button">Backup</button>
         </div>
         <div id="historyList" class="history-list"></div>
       </section>
 
       <section class="data-tools">
-        <button id="importBtn" class="ghost wide" type="button">Ripristina backup</button>
-        <input id="importInput" type="file" accept="application/json" hidden />
-        <p>I dati sono salvati sul dispositivo. Crea periodicamente un backup JSON per conservarli anche in caso di cambio telefono.</p>
+        <div class="data-tools-head">
+          <h2>Backup</h2>
+          <span id="backupStatus" class="backup-status"></span>
+        </div>
+        <div class="data-actions">
+          <button id="exportBtn" class="primary" type="button">Salva backup</button>
+          <button id="importBtn" class="ghost" type="button">Ripristina</button>
+        </div>
+        <input id="importInput" type="file" accept="application/json,text/plain,.json,.txt" hidden />
+        <p>I dati sono salvati sul dispositivo. Crea periodicamente un backup per conservarli anche in caso di cambio telefono: sul telefono, <strong>Salva backup</strong> apre il menu di condivisione, dove puoi scegliere <strong>Drive</strong> per salvarlo su Google Drive. Per ripristinarlo, tocca <strong>Ripristina</strong> e scegli il file da Drive.</p>
       </section>
     </div>
 
@@ -91,11 +101,46 @@
         <div id="testList" class="history-list"></div>
       </section>
     </div>
+
+    <div id="viewStats" class="view hidden">
+      <section>
+        <div class="section-title">
+          <div>
+            <div class="small-label">TUTTE LE RACCHETTE</div>
+            <h2>Statistiche</h2>
+          </div>
+        </div>
+
+        <div class="stats-grid stats-summary">
+          <article class="stat">
+            <span>Ore giocate</span>
+            <strong id="sumHours">—</strong>
+          </article>
+          <article class="stat">
+            <span>Incordature</span>
+            <strong id="sumCount">0</strong>
+          </article>
+          <article class="stat">
+            <span>Durata media</span>
+            <strong id="sumAverage">—</strong>
+          </article>
+        </div>
+
+        <div class="segmented" role="tablist">
+          <button class="segment stats-segment" data-group="string" role="tab" type="button">Per corda</button>
+          <button class="segment stats-segment" data-group="tension" role="tab" type="button">Per tensione</button>
+        </div>
+        <p class="muted test-intro">Durata media delle incordature concluse, dalla più lunga. Quelle ancora montate sono contate a parte.</p>
+
+        <div id="statsList" class="stats-list"></div>
+      </section>
+    </div>
   </main>
 
   <nav class="bottom-nav">
     <button class="nav-btn" data-view="rackets" type="button"><span class="nav-icon">🎾</span>Racchette</button>
     <button class="nav-btn" data-view="tests" type="button"><span class="nav-icon">🧪</span>Test</button>
+    <button class="nav-btn" data-view="stats" type="button"><span class="nav-icon">📊</span>Statistiche</button>
   </nav>
 
   <!-- Nuova incordatura -->
@@ -252,13 +297,9 @@
         <h2>Le mie racchette</h2>
         <button class="icon-btn" value="cancel" aria-label="Chiudi">×</button>
       </div>
-      <label>Racchetta 1
-        <input id="racketName1" type="text" maxlength="40" required />
-      </label>
-      <label>Racchetta 2
-        <input id="racketName2" type="text" maxlength="40" required />
-      </label>
-      <button class="primary wide" type="submit">Salva nomi</button>
+      <div id="racketRows"></div>
+      <button id="addRacketBtn" class="ghost wide add-racket" type="button">+ Aggiungi racchetta</button>
+      <button class="primary wide" type="submit">Salva</button>
     </form>
   </dialog>
 
@@ -296,6 +337,11 @@
           <select id="testRacket"></select>
         </label>
       </div>
+
+      <label>Incordatura collegata
+        <select id="testStringing"></select>
+        <small class="field-hint">Il test mostrerà le ore giocate con questa incordatura.</small>
+      </label>
 
       <div class="field">Voto <small class="muted">(facoltativo)</small>
         <div id="ratingInput" class="rating-input">
@@ -339,6 +385,37 @@
       </label>
 
       <button class="primary wide" type="submit">Salva nota</button>
+    </form>
+  </dialog>
+
+  <!-- Impostazioni -->
+  <dialog id="settingsDialog">
+    <form id="settingsForm" method="dialog" class="dialog-card">
+      <div class="dialog-head">
+        <h2>Impostazioni</h2>
+        <button class="icon-btn" value="cancel" aria-label="Chiudi">×</button>
+      </div>
+
+      <div class="small-label">PROMEMORIA REINCORDATURA</div>
+      <p class="muted settings-hint">Ti avviso quando l'incordatura attiva raggiunge uno dei limiti. Lascia vuoto per non usarlo.</p>
+      <div class="two-col">
+        <label>Dopo ore di gioco
+          <input id="reminderHours" type="number" min="1" max="500" step="1" placeholder="Es. 20" />
+        </label>
+        <label>Dopo giorni
+          <input id="reminderDays" type="number" min="1" max="730" step="1" placeholder="Es. 90" />
+        </label>
+      </div>
+
+      <label>Tema
+        <select id="themeSelect">
+          <option value="auto">Come il telefono</option>
+          <option value="light">Chiaro</option>
+          <option value="dark">Scuro</option>
+        </select>
+      </label>
+
+      <button class="primary wide" type="submit">Salva impostazioni</button>
     </form>
   </dialog>
 
